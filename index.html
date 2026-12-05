@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>旗袍自动定价引擎</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#FFF8F3;--card:#fff;--ink:#2B2118;--muted:#8A7A6D;--accent:#B5493A;--accent2:#FFF1E6;--ok:#1A7F4B;--warn:#B77900;--danger:#C0392B;--dangerBg:#FDECEA;--line:#F0E2D6;--r:18px}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-size:18px;line-height:1.5;padding:16px 14px 40px}
+.wrap{max-width:680px;margin:0 auto}
+h1{font-size:28px;margin:8px 0 4px;text-align:center;letter-spacing:.5px}
+.sub{text-align:center;color:var(--muted);font-size:15px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 16px;margin-bottom:16px;box-shadow:0 2px 12px rgba(120,70,30,.06)}
+.card h2{font-size:20px;margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.card h2 .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);display:inline-block}
+.hint{font-size:14px;color:var(--muted);margin:4px 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+.field label{display:block;font-size:15px;font-weight:600;margin-bottom:6px}
+.field .unit{color:var(--muted);font-weight:400;font-size:13px}
+input[type=number],input[type=text]{width:100%;font-size:22px;padding:14px 12px;border:1.5px solid #E8D9C8;border-radius:12px;background:#FFFBF7;outline:none;-webkit-appearance:none;appearance:none}
+input:focus{border-color:var(--accent);background:#fff}
+input.err{border-color:var(--danger);background:var(--dangerBg)}
+.switchRow{display:flex;align-items:center;justify-content:space-between;padding:12px 2px;border-top:1px dashed var(--line);margin-top:12px}
+.switchRow label{font-size:16px;font-weight:600}
+.toggle{position:relative;width:58px;height:34px;flex:none}
+.toggle input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:#D8CBBB;border-radius:999px;transition:.2s;cursor:pointer}
+.slider:before{content:"";position:absolute;width:26px;height:26px;left:4px;top:4px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.toggle input:checked + .slider{background:var(--accent)}
+.toggle input:checked + .slider:before{transform:translateX(24px)}
+.btn{width:100%;padding:14px;border:none;border-radius:12px;font-size:17px;font-weight:700;cursor:pointer}
+.btn-ghost{background:#F7EADF;color:#7A4A2E;margin-top:14px}
+.btn-example{background:var(--accent);color:#fff;margin-top:12px;font-size:18px;padding:16px}
+.banner{display:none;border-radius:12px;padding:14px;margin:12px 0;font-size:16px;font-weight:700;line-height:1.5}
+.banner.show{display:block}
+.banner.danger{background:var(--dangerBg);color:var(--danger);border:1.5px solid #F3B8B0}
+.banner.ok{background:#E6F4EC;color:var(--ok);border:1.5px solid #A8D8B8}
+.banner.warn{background:#FFF4D6;color:#7A5200;border:1.5px solid #F0D48A}
+.resultBox{background:var(--accent2);border-radius:14px;padding:14px;margin-top:14px}
+.row{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px dashed #EAD9C6;gap:12px}
+.row:last-child{border-bottom:none}
+.row .k{font-size:15px;color:#5C4A3A}
+.row .v{font-size:22px;font-weight:800;text-align:right;white-space:nowrap}
+.row .v small{font-size:13px;font-weight:600;color:var(--muted)}
+.row.big .v{font-size:28px;color:var(--accent)}
+.formula{font-size:13px;color:var(--muted);background:#FFFBF6;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;line-height:1.7;word-break:break-all}
+.formula b{color:var(--ink)}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:700;vertical-align:middle}
+.pill.ok{background:#DFF3E6;color:var(--ok)} .pill.bad{background:#FADBD8;color:var(--danger)} .pill.mid{background:#FFF0B3;color:#7A5200}
+.footer{text-align:center;color:var(--muted);font-size:12px;line-height:1.7;padding:8px 12px}
+.errText{color:var(--danger);font-size:13px;margin-top:4px;display:none}
+.errText.show{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>👗 旗袍自动定价引擎</h1>
+<p class="sub">输入拿货价，立刻算出朋友圈 / 小红书建议售价</p>
+<section class="card" id="rulesCard">
+<h2><span class="dot"></span>一、定价规则</h2>
+<p class="hint">改完立即生效，自动保存在本机，下次打开自动恢复。</p>
+<div class="grid">
+<div class="field"><label>包装费 <span class="unit">元</span></label><input type="number" id="r-pack" inputmode="decimal" min="0" step="0.5" value="5"><div class="errText" id="e-pack">请输入 ≥0 的数字</div></div>
+<div class="field"><label>运费 <span class="unit">元</span></label><input type="number" id="r-freight" inputmode="decimal" min="0" step="0.5" value="8"><div class="errText" id="e-freight">请输入 ≥0 的数字</div></div>
+<div class="field"><label>退货损耗率 <span class="unit">% · 按拿货价计</span></label><input type="number" id="r-loss" inputmode="decimal" min="0" max="99.9" step="0.5" value="3"><div class="errText" id="e-loss">请输入 0 ~ &lt;100 的数字</div></div>
+<div class="field"><label>目标毛利率 <span class="unit">%</span></label><input type="number" id="r-target" inputmode="decimal" min="0" max="99.9" step="1" value="55"><div class="errText" id="e-target">毛利率必须 &lt;100</div></div>
+<div class="field"><label>毛利红线 <span class="unit">% · 低于标红</span></label><input type="number" id="r-redline" inputmode="decimal" min="0" max="99.9" step="1" value="40"><div class="errText" id="e-redline">毛利率必须 &lt;100</div></div>
+<div class="field"><label>小红书上浮 <span class="unit">% · 相对朋友圈</span></label><input type="number" id="r-uplift" inputmode="decimal" min="0" step="1" value="10"><div class="errText" id="e-uplift">请输入 ≥0 的数字</div></div>
+</div>
+<div class="switchRow"><label for="r-tail">尾数取 9（向上取到 9 结尾）</label><label class="toggle"><input type="checkbox" id="r-tail" checked><span class="slider"></span></label></div>
+<div class="banner danger" id="ruleWarn"></div>
+<button class="btn btn-ghost" id="resetBtn" type="button">↩️ 恢复默认规则</button>
+</section>
+
+<section class="card">
+<h2><span class="dot"></span>二、算价</h2>
+<div class="field"><label>拿货价 <span class="unit">元（必填）</span></label><input type="number" id="costInput" inputmode="decimal" min="0" step="1" placeholder="例如：120"><div class="errText" id="e-cost">请输入 ≥0 的拿货价</div></div>
+<button class="btn btn-example" id="exampleBtn" type="button">✨ 填入示例（拿货价 120 元）试算</button>
+<div class="banner danger" id="marginBanner"></div>
+<div class="resultBox" id="resultBox">
+<div class="row"><span class="k">总成本</span><span class="v" id="o-total">—</span></div>
+<div class="row big"><span class="k">朋友圈建议售价</span><span class="v" id="o-friend">—</span></div>
+<div class="row"><span class="k">朋友圈毛利率</span><span class="v" id="o-friendMargin">—</span></div>
+<div class="row big"><span class="k">小红书建议售价</span><span class="v" id="o-xhs">—</span></div>
+<div class="row"><span class="k">小红书毛利率</span><span class="v" id="o-xhsMargin">—</span></div>
+<div class="row"><span class="k">加价倍率（朋友圈 ÷ 总成本）</span><span class="v" id="o-markup">—</span></div>
+<div class="row"><span class="k">红线最低价（低于别卖）</span><span class="v" id="o-redlinePrice">—</span></div>
+</div>
+<div class="formula" id="formulaBox">输入拿货价后，这里会显示每一步的计算公式。</div>
+</section>
+
+<section class="card">
+<h2><span class="dot"></span>三、验算：我打算卖这个价行不行？</h2>
+<p class="hint">先在上面填拿货价，再填你打算卖的价格，立刻看毛利率够不够。</p>
+<div class="field"><label>我打算卖的价格 <span class="unit">元</span></label><input type="number" id="verifyInput" inputmode="decimal" min="0" step="1" placeholder="例如：279"><div class="errText" id="e-verify">请输入 ≥0 的价格</div></div>
+<div class="banner" id="verifyBanner"></div>
+<div class="resultBox">
+<div class="row"><span class="k">这个价格的毛利率</span><span class="v" id="o-verifyMargin">—</span></div>
+<div class="row"><span class="k">对照目标 / 红线</span><span class="v" id="o-verifyJudge" style="font-size:16px">—</span></div>
+</div>
+</section>
+
+<p class="footer">数据仅保存在本机浏览器（localStorage），不上传、不分享，换设备不会同步。<br>公式：总成本 = 拿货价 + 包装费 + 运费 + 拿货价 × 损耗率；售价 = 总成本 ÷ (1 − 毛利率)</p>
+</div>
+<script>
+const KEY='qipao_pricing_rules_v1';
+const DEFAULTS={pack:5,freight:8,loss:3,target:55,redline:40,uplift:10,tail:true};
+const $=id=>document.getElementById(id);
+let rules={...DEFAULTS};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s==='object')rules={...DEFAULTS,...s};}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(rules));}catch(e){}}
+function fmt(n){return '¥'+(Math.round(n*100)/100).toLocaleString('zh-CN',{minimumFractionDigits:0,maximumFractionDigits:2});}
+function pct(n){return (Math.round(n*10)/10)+'%';}
+function toNine(p){if(p<=0)return 0;const c=Math.floor(p/10)*10+9;return c<p-1e-9?c+10:c;}
+function priceOf(raw){return rules.tail?toNine(raw):Math.ceil(raw);}
+function num(id){const v=parseFloat($(id).value);return isNaN(v)?NaN:v;}
+function setErr(inputId,errId,bad){$(inputId).classList.toggle('err',bad);$(errId).classList.toggle('show',bad);}
+
+function readRulesFromUI(){
+  const pack=num('r-pack'),freight=num('r-freight'),loss=num('r-loss'),target=num('r-target'),redline=num('r-redline'),uplift=num('r-uplift');
+  let ok=true;
+  const checks=[[pack,'r-pack','e-pack',v=>v>=0],[freight,'r-freight','e-freight',v=>v>=0],[loss,'r-loss','e-loss',v=>v>=0&&v<100],[target,'r-target','e-target',v=>v>=0&&v<100],[redline,'r-redline','e-redline',v=>v>=0&&v<100],[uplift,'r-uplift','e-uplift',v=>v>=0]];
+  for(const [v,i,e,f] of checks){const bad=isNaN(v)||!f(v);setErr(i,e,bad);if(bad)ok=false;}
+  if(ok){rules={pack,freight,loss,target,redline,uplift,tail:$('r-tail').checked};save();}
+  return ok;
+}
+function applyRulesToUI(){$('r-pack').value=rules.pack;$('r-freight').value=rules.freight;$('r-loss').value=rules.loss;$('r-target').value=rules.target;$('r-redline').value=rules.redline;$('r-uplift').value=rules.uplift;$('r-tail').checked=!!rules.tail;}
+
+function calc(){
+  const rulesOk=readRulesFromUI();
+  const rw=$('ruleWarn');
+  if(rulesOk&&rules.target<rules.redline){rw.className='banner danger show';rw.textContent='⚠️ 目标毛利率 '+rules.target+'% 低于毛利红线 '+rules.redline+'%！按目标定价必然跌破红线，请调高目标或调低红线。';}
+  else rw.className='banner danger';
+  const cost=num('costInput');
+  const costBad=!isNaN(cost)&&cost<0;
+  setErr('costInput','e-cost',costBad||($('costInput').value!==''&&isNaN(cost)));
+  const banner=$('marginBanner');banner.className='banner danger';
+  if(isNaN(cost)||cost<0||!rulesOk){
+    for(const id of ['o-total','o-friend','o-friendMargin','o-xhs','o-xhsMargin','o-markup','o-redlinePrice'])$(id).textContent='—';
+    $('formulaBox').textContent='输入拿货价后，这里会显示每一步的计算公式。';
+    calcVerify(NaN);return;
+  }
+  const total=cost+rules.pack+rules.freight+cost*rules.loss/100;
+  const friendRaw=total/(1-rules.target/100);
+  const friend=priceOf(friendRaw);
+  const fMargin=friend>0?(friend-total)/friend*100:0;
+  const xhs=priceOf(friend*(1+rules.uplift/100));
+  const xMargin=xhs>0?(xhs-total)/xhs*100:0;
+  const redPrice=priceOf(total/(1-rules.redline/100));
+  $('o-total').textContent=fmt(total);
+  $('o-friend').textContent=fmt(friend);
+  $('o-friendMargin').innerHTML=pct(fMargin)+' '+(fMargin<rules.redline?'<span class="pill bad">低于红线</span>':'<span class="pill ok">达标</span>');
+  $('o-xhs').textContent=fmt(xhs);
+  $('o-xhsMargin').innerHTML=pct(xMargin)+' '+(xMargin<rules.redline?'<span class="pill bad">低于红线</span>':'<span class="pill ok">达标</span>');
+  $('o-markup').textContent=total>0?(Math.round(friend/total*100)/100)+' 倍':'—';
+  $('o-redlinePrice').textContent=fmt(redPrice);
+  const lows=[];if(fMargin<rules.redline)lows.push('朋友圈');if(xMargin<rules.redline)lows.push('小红书');
+  if(lows.length){banner.className='banner danger show';banner.textContent='🚨 警告：'+lows.join('、')+'建议售价的毛利率已低于红线 '+rules.redline+'%，这个价卖一件亏一件，请提价到 '+fmt(redPrice)+' 以上！';}
+  $('formulaBox').innerHTML=
+    '总成本 = '+cost+' + '+rules.pack+'（包装） + '+rules.freight+'（运费） + '+cost+'×'+rules.loss+'%（损耗） = <b>'+fmt(total)+'</b><br>'+
+    '朋友圈价 = '+fmt(total)+' ÷ (1 − '+rules.target+'%) = '+fmt(friendRaw)+' → 取9后 <b>'+fmt(friend)+'</b>，毛利率 '+pct(fMargin)+'<br>'+
+    '小红书价 = '+fmt(friend)+' × (1 + '+rules.uplift+'%) → 取9后 <b>'+fmt(xhs)+'</b>，毛利率 '+pct(xMargin)+'<br>'+
+    '红线最低价 = '+fmt(total)+' ÷ (1 − '+rules.redline+'%) → 取9后 <b>'+fmt(redPrice)+'</b>';
+  calcVerify(total);
+}
+function calcVerify(total){
+  const v=num('verifyInput');
+  const bad=!isNaN(v)&&v<0;setErr('verifyInput','e-verify',bad||($('verifyInput').value!==''&&isNaN(v)));
+  const b=$('verifyBanner');b.className='banner';
+  if(isNaN(v)||v<0||isNaN(total)){$('o-verifyMargin').textContent='—';$('o-verifyJudge').textContent='—';return;}
+  const m=v>0?(v-total)/v*100:0;
+  $('o-verifyMargin').textContent=pct(m);
+  let judge,cls;
+  if(m>=rules.target){judge='✅ 达到目标 '+rules.target+'%，可以卖';cls='ok';b.className='banner ok show';b.textContent='✅ 这个价格毛利率 '+pct(m)+'，达到目标毛利率，放心卖。';}
+  else if(m>=rules.redline){judge='⚠️ 未达目标，但守住红线';cls='warn';b.className='banner warn show';b.textContent='⚠️ 毛利率 '+pct(m)+'，没到目标 '+rules.target+'%，但还在红线 '+rules.redline+'% 以上，能卖但利润偏薄。';}
+  else{judge='🚨 跌破红线 '+rules.redline+'%，别卖！';cls='danger';b.className='banner danger show';b.textContent='🚨 警告：毛利率只有 '+pct(m)+'，已跌破红线 '+rules.redline+'%！这个价格会亏，别卖。';}
+  $('o-verifyJudge').innerHTML='<span class="pill '+(cls==='danger'?'bad':cls==='warn'?'mid':'ok')+'">'+judge+'</span>';
+}
+for(const id of ['r-pack','r-freight','r-loss','r-target','r-redline','r-uplift','costInput','verifyInput'])$(id).addEventListener('input',calc);
+$('r-tail').addEventListener('change',calc);
+$('resetBtn').addEventListener('click',()=>{rules={...DEFAULTS};save();applyRulesToUI();calc();});
+$('exampleBtn').addEventListener('click',()=>{$('costInput').value=120;calc();$('costInput').scrollIntoView({behavior:'smooth',block:'center'});});
+applyRulesToUI();calc();
+</script>
+</body>
+</html>
